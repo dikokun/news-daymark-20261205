@@ -24,10 +24,28 @@ def destination() -> str:
     return os.path.join(folder, "entry.png")
 
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_TRAILER = b"IEND\xaeB`\x82"
+
+
+def image_is_whole_png(path: str) -> bool:
+    # The scorer rejects a truncated image outright, so refuse to
+    # emit one: the held file must open with the PNG signature and
+    # close with the IEND trailer.
+    with open(path, "rb") as held:
+        if held.read(len(PNG_SIGNATURE)) != PNG_SIGNATURE:
+            return False
+        held.seek(-len(PNG_TRAILER), os.SEEK_END)
+        return held.read() == PNG_TRAILER
+
+
 def main() -> int:
     if not os.path.isfile(IMAGE):
         print(f"missing entry image: {IMAGE}", file=sys.stderr)
         return 1
+    if not image_is_whole_png(IMAGE):
+        print(f"entry image is not a whole PNG: {IMAGE}", file=sys.stderr)
+        return 3
     target = destination()
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(IMAGE, target)
